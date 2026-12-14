@@ -4,7 +4,7 @@
 
 > AIML Lab project (24ECE155) · Amogh M S · Electronics & Communication Engineering, BNM Institute of Technology, Bengaluru
 
-**Live demo:** `https://<your-project>.vercel.app` ← replace with your Vercel link
+**Live demo:** https://amo99vfx.github.io/mlproject/
 
 ---
 
@@ -27,7 +27,7 @@ Every OpenLane run (synthesis → floorplan → placement → clock tree → rou
 ## How it works
 
 ```
-OpenLane sweep CSV ─► MATLAB preprocessing ─► train & compare 3 models ─► predict all 1,440 configs
+OpenLane sweep CSV ─► MATLAB preprocessing ─► train & compare 3 models ─► predict all 984 configs
                                                                                    │
         retrain ◄── add real result ◄── run OpenROAD ◄── export package ◄── web app (Copilot · Studio)
 ```
@@ -90,7 +90,7 @@ ppa                                                            % Module 2: Rocke
 3. Tools & Simulators: **Icarus Verilog 12**, tick **Open EPWave after run**, press **Run**
 
 ### 3. Deploy
-Upload the contents of `webapp/` to this repository, then on [vercel.com](https://vercel.com): **Add New → Project → Import** this repo → Framework preset **Other** → **Deploy**.
+Upload the **contents** of `webapp/` (not the zip, not the folder) to the root of this repository, together with an empty file named `.nojekyll`. Then go to **Settings → Pages → Deploy from a branch → main / (root) → Save**. The app goes live at `https://<user>.github.io/<repo>/` within a few minutes. (Vercel also works: Import the repo, Framework preset **Other**, Deploy.)
 
 ## Repository layout
 
@@ -110,10 +110,10 @@ icon-192.png, icon-512.png
 
 ## Next steps
 
-- Train on the full 1,440-run sweep
+- Train on the complete sweep (3 designs × 480 combinations), especially more ai_accel runs
 - Close the loop: run recommended configs in OpenROAD, add results, retrain (active learning)
 - Chain both modules: architecture choice → physical-design settings
 
 ## Tech
 
-MATLAB (`fitcensemble`, `fitrensemble`, `fitcnet`, `fitrnet`) · HTML / JavaScript · OpenLane / OpenROAD · SkyWater SKY130 · Icarus Verilog · EDA Playground · Vercel
+MATLAB (`fitcensemble`, `fitrensemble`, `fitcnet`, `fitrnet`) · HTML / JavaScript · OpenLane / OpenROAD · SkyWater SKY130 · Icarus Verilog · EDA Playground · GitHub Pages

@@ -150,6 +150,80 @@
     but absolute power does not: the two tool versions report power with different analysis settings. Compare power only between runs made with the same tool.</div>`;
   }
 
+  // ---------- step 6: RocketChip test case ----------
+  let PM = null, PD = null;
+  const CASES = { '102': { profile: 'Linux edge device', mhz: 800 }, '17': { profile: 'IoT sensor node', mhz: 100 }, '183': { profile: 'High-performance core', mhz: 1600 } };
+  const LAB = ['Return-address stack', 'Branch target buffer', 'Branch history table', 'I-cache sets', 'I-cache ways', 'I-TLB ways',
+    'Mul/div unroll', 'Virtual memory', 'D-cache sets', 'D-cache ways', 'D-TLB ways', 'MSHRs'];
+  async function rocketData() {
+    if (!PM) { try { PM = await (await fetch('processor_models.json')).json(); } catch (_) { PM = null; } }
+    if (!PD) { try { PD = await (await fetch('processor_designs.json')).json(); } catch (_) { PD = null; } }
+  }
+  async function rocketInfo() {
+    await rocketData();
+    const id = $('rSel').value, cs = CASES[id], name = 'RocketTile_' + id;
+    let html = '';
+    if (PM && PM.real) {
+      const i = arr(PM.real.names).indexOf(name), k = arr(PM.freqs).indexOf(cs.mhz);
+      const P = PM.real.P[i], A = PM.real.A[i][k], W = PM.real.W[i][k], N = PM.real.WNS[i][k];
+      let pred = null;
+      const r = PD && arr(PD.results).find(x => x.profile === cs.profile);
+      if (r) { const rows = Array.isArray(r.blindReal[0]) ? r.blindReal : [r.blindReal], pr = Array.isArray(r.blindPred[0]) ? r.blindPred : [r.blindPred];
+        const j = rows.findIndex(q => Math.abs(q[0] - A) < 1); if (j >= 0) pred = { a: pr[j][0], w: pr[j][1], hidden: r.blindHidden }; }
+      const kb = (s, w) => s * w * 64 / 1024;
+      html += `<div class="cpg2"><div class="cpscroll"><table class="cpt">
+        <tr><th>${name} at ${cs.mhz} MHz</th><th class="n">Measured (real layout)</th><th class="n">CircuitPilot blind test</th><th class="n">Error</th></tr>
+        <tr><td>Area (µm²)</td><td class="n">${fx(A, 0)}</td><td class="n">${pred ? fx(pred.a, 0) : '–'}</td><td class="n">${pred ? (100 * (pred.a - A) / A).toFixed(1) + ' %' : ''}</td></tr>
+        <tr><td>Power (mW)</td><td class="n">${fx(W, 2)}</td><td class="n">${pred ? fx(pred.w, 2) : '–'}</td><td class="n">${pred ? (100 * (pred.w - W) / W).toFixed(1) + ' %' : ''}</td></tr>
+        <tr><td>WNS (ns)</td><td class="n">${fx(N, 3)}</td><td class="n">not predicted</td><td class="n"></td></tr>
+        </table>
+        <p class="cpnote">Blind test: ${pred && pred.hidden > 1 ? `this processor and the ${pred.hidden - 1} next-best real ones of its profile were` : 'this processor was'} removed from training, the model was retrained in MATLAB and then asked to predict it.</p>
+        <table class="cpt" style="margin-top:8px"><tr><th>Setting</th><th class="n">Value</th></tr>
+        ${P.map((v, q) => `<tr><td>${LAB[q]}</td><td class="n">${v}</td></tr>`).join('')}
+        <tr><td>I-cache / D-cache size</td><td class="n">${kb(P[3], P[4])} KB / ${kb(P[8], P[9])} KB</td></tr></table></div>
+        <div><img class="cpimg" style="background:#000" src="rocket/RocketTile_${id}_${cs.mhz}MHz.png" alt="Real layout of ${name} at ${cs.mhz} MHz from the OpenPPA-Arch dataset">
+        <p class="cpnote">Real layout of ${name} from the dataset. The rectangular blocks are the cache SRAM macros; the rest is standard-cell logic.</p></div></div>`;
+    } else html = '<p class="cpnote">processor_models.json is needed for the measured values.</p>';
+    $('rInfo').innerHTML = html; $('rRes').innerHTML = ''; $('rOut').hidden = true; $('rBar').style.width = '0';
+  }
+  async function rocketSynth() {
+    const id = $('rSel').value, btn = $('rSynth'), bar = $('rBar'), res = $('rRes');
+    btn.disabled = true; $('rSel').disabled = true;
+    const t0 = performance.now();
+    const tick = setInterval(() => { res.innerHTML = `<p class="cpnote">Synthesising RocketTile_${id}… ${Math.round((performance.now() - t0) / 1000)} s</p>`; }, 1000);
+    try {
+      const [v, st] = await Promise.all([fetch(`rocket/Rocket_${id}.sv`).then(r => r.text()), fetch(`rocket/Rocket_${id}_sram_stubs.v`).then(r => r.text())]);
+      const args = ['-q', '-p', 'read_verilog -lib stubs.v; read_verilog -sv -DSYNTHESIS design.sv; hierarchy -top RocketTile; synth -top RocketTile; tee -o stat.txt stat'];
+      const files = { 'design.sv': v, 'stubs.v': st };
+      const out = await new Promise((ok, fail) => {
+        let w;
+        try { w = new Worker('yosys-worker.js', { type: 'module' }); } catch (e) { fail(e); return; }
+        w.onmessage = e => { const d = e.data; if (d.progress != null) bar.style.width = Math.round(100 * d.progress) + '%'; if (d.done) { w.terminate(); d.error ? fail(new Error(d.error)) : ok(d.files); } };
+        w.onerror = e => { w.terminate(); fail(new Error(e.message || 'worker failed')); };
+        w.postMessage({ args, files });
+      });
+      clearInterval(tick); bar.style.width = '100%';
+      const secs = (performance.now() - t0) / 1000, stat = out['stat.txt'] || '';
+      const tail = stat.slice(Math.max(0, stat.indexOf('Count including submodules')));
+      const cellsM = tail.match(/(\d+)\s+cells/), total = cellsM ? +cellsM[1] : NaN;
+      let ff = 0, macros = 0;
+      tail.split('\n').forEach(l => { const m = l.match(/^\s+(\d+)\s+(\S+)\s*$/); if (!m) return;
+        if (/DFF/.test(m[2])) ff += +m[1]; else if (/^(split_|ram_)/.test(m[2])) macros += +m[1]; });
+      res.innerHTML = `<div class="cpk" style="margin-top:12px">
+        <div><b>${fx(total, 0)}</b><span>cells after synthesis (generic gates + flip-flops + macros)</span></div>
+        <div><b>${fx(ff, 0)}</b><span>flip-flops: registers, register file, pipeline</span></div>
+        <div><b>${macros}</b><span>SRAM macros (caches, tags), kept as black boxes</span></div>
+        <div><b>${secs.toFixed(0)} s</b><span>synthesis time in this browser</span></div></div>
+        <p class="cpnote">A complete RISC-V processor (core, FPU, caches, TLBs, branch predictor) synthesised from its real generated Verilog.
+        The real layout above was made from this same RTL by a full back-end flow. Generic gate counts are not the final area: mapping to a
+        standard-cell library, buffering and the clock tree come later in place and route.</p>`;
+      $('rOut').textContent = tail.trim(); $('rOut').hidden = false;
+    } catch (e) {
+      clearInterval(tick);
+      res.innerHTML = '<p class="cpnote">Synthesis could not finish here: ' + esc(e.message) + '</p>';
+    } finally { btn.disabled = false; $('rSel').disabled = false; }
+  }
+
   function build(sec) {
     sec.innerHTML = `
     <div class="cpwrap">
@@ -197,6 +271,20 @@
         <div class="cpdrop" id="vDrop">Drop <b>circuitpilot_result.json</b> here (downloaded by the notebook), or click to choose it.
           <input type="file" id="vFile" accept=".json" hidden></div>
         <div id="vCmp"></div></div></div>
+
+      <div class="card cpstep"><div class="num">6</div><div style="flex:1">
+        <h3>Real processor test case: RocketChip</h3>
+        <p class="cpnote" style="margin-top:0">The real generated Verilog of a RocketChip RISC-V processor (OpenPPA-Arch dataset, MIT licence),
+        its measured result and real layout, next to what CircuitPilot predicted when this processor was <b>hidden from training</b> (blind test).</p>
+        <div class="cpform"><div><label>Test processor</label><select id="rSel">
+          <option value="102">RocketTile_102 · best real Linux edge (800 MHz)</option>
+          <option value="17">RocketTile_17 · best real IoT node (100 MHz)</option>
+          <option value="183">RocketTile_183 · best real high-performance (1600 MHz)</option></select></div></div>
+        <div id="rInfo" style="margin-top:12px"></div>
+        <div class="cpbtns"><button class="btn primary" id="rSynth">Synthesise this RocketChip in the browser</button></div>
+        <p class="cpnote">Real Yosys on about 3 MB of Verilog: roughly 1–3 minutes, it runs in the background. The cache SRAMs are memory macros in a real chip, so they are kept as black boxes.</p>
+        <div class="cpprog"><i id="rBar"></i></div><div id="rRes"></div>
+        <pre class="cpmono" id="rOut" hidden></pre></div></div>
     </div>`;
     const re = () => showPred();
     $('vDes').onchange = () => { fillSelects($('vDes').value); re(); };
@@ -210,6 +298,7 @@
     drop.onclick = () => fi.click(); fi.onchange = () => fi.files[0] && read(fi.files[0]);
     drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
     drop.ondragleave = () => drop.classList.remove('over');
+    $('rSel').onchange = rocketInfo; $('rSynth').onclick = rocketSynth; rocketInfo();
     drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) read(e.dataTransfer.files[0]); };
   }
 

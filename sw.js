@@ -1,7 +1,7 @@
 // CircuitPilot AI service worker: network first, cached copy when offline.
-const CACHE = 'circuitpilot-v4';
+const CACHE = 'circuitpilot-v5';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
-  './cp-shell.js', './cp-modules.css', './designer.js', './verify.js', './validation.js', './guide.js',
+  './cp-shell.js', './cp-modules.css', './designer.js', './verify.js', './validation.js', './guide.js', './yosys-worker.js',
   './circuitpilot_web.json', './validation.json', './processor_designs.json', './processor_models.json',
   './assets/automl_compare.png', './assets/val_groupcv.png', './assets/val_classifier.png', './assets/spm_openlane.v',
   './colab/CircuitPilot_Flow.ipynb'];

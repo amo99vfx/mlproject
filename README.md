@@ -22,7 +22,25 @@ Every OpenLane run (synthesis → floorplan → placement → clock tree → rou
 | **Export** | One-click OpenLane package: `config.json`, `constraints.sdc`, `prediction.json`, run script |
 | **Simulate** | Generates `design.sv` + `testbench.sv` for EDA Playground with the ML prediction written in |
 | **Models** | Random Forest vs Boosted Trees vs Neural Network comparison, confusion matrix, predicted-vs-actual plot |
+| **Processor Designer** | Searches 3.46 M RocketChip RISC-V configurations with the MATLAB-trained boosted trees and proposes a new processor for a use case (needs `processor_models.json` from `matlab/CircuitPilot_DesignerExport.m`) |
+| **Verify (real flow)** | Pick a config → ML prediction → EDA Playground files → **Yosys synthesis inside the browser** (WebAssembly) → ready-made Colab notebook for the real LibreLane/OpenROAD flow → drop the result back for predicted vs actual |
+| **Validation** | AutoML vs our model, 5 random splits, grouped 5-fold CV, unseen-clock limit, pass/fail F1 and confusion matrix, designer blind test |
+| **Demo guide** | 9-minute demo script, 50 examiner questions, careful things; printable |
+| **Retrain in MATLAB** | Opens the `matlab/` backend in MATLAB Online in one click |
 | **Installable** | Works offline and installs as an app on phone or laptop |
+
+[![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=amo99vfx/mlproject&file=matlab/RUN_ALL.m)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/amo99vfx/mlproject/blob/main/colab/CircuitPilot_Flow.ipynb)
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `index.html`, `*.js`, `cp-modules.css` | The web app (GitHub Pages) |
+| `matlab/` | Complete MATLAB backend: `RUN_ALL.m`, all scripts, data (see `matlab/README.md`) |
+| `colab/CircuitPilot_Flow.ipynb` | Real LibreLane/OpenROAD flow for one configuration |
+| `vendor/yosys/` | YoWASP Yosys (ISC licence) compiled to WebAssembly, for in-browser synthesis |
+| `validation.json`, `processor_designs.json`, `assets/` | Results exported from MATLAB |
 
 ## How it works
 

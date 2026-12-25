@@ -1,8 +1,8 @@
 // CircuitPilot AI service worker: network first, cached copy when offline.
-const CACHE = 'circuitpilot-v3';
+const CACHE = 'circuitpilot-v4';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
   './cp-shell.js', './cp-modules.css', './designer.js', './verify.js', './validation.js', './guide.js',
-  './circuitpilot_web.json', './validation.json', './processor_designs.json',
+  './circuitpilot_web.json', './validation.json', './processor_designs.json', './processor_models.json',
   './assets/automl_compare.png', './assets/val_groupcv.png', './assets/val_classifier.png', './assets/spm_openlane.v',
   './colab/CircuitPilot_Flow.ipynb'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => {}))))); self.skipWaiting(); });
